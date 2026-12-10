@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GeoRoute — Trip Route &amp; Spatial Geometry Planner</title>
+  <meta name="description" content="Static PWA trip planner and spatial geometry analyzer built with Leaflet, OpenStreetMap, Nominatim, Turf.js, and Google Maps route handoff." />
+  <meta name="theme-color" content="#0ea5e9" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+
+  <!-- Leaflet 1.9.4 -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <h1>GeoRoute <span class="accent">Spatial</span></h1>
+          <p class="subtitle">Zero-DB Trip Geometry &amp; Route Analyzer</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="demoBtn" type="button" class="btn btn-emerald" title="Load Valsad, Borivali, Malad, Andheri">
+          Load Demo: Gujarat → Mumbai
+        </button>
+        <button id="copyLinkBtn" type="button" class="btn btn-cyan" title="Encode pins into shareable URL">
+          Copy Trip Link
+        </button>
+        <button id="mobileToggleBtn" type="button" class="btn btn-ghost mobile-only">
+          Map View
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar (Desktop) / Collapsible Panel (Mobile) -->
+      <aside id="sidebarPanel" class="sidebar">
+        <!-- Search + GPS Controls -->
+        <section class="card control-card">
+          <div class="search-wrap">
+            <label for="searchInput" class="sr-only">Search place</label>
+            <input
+              id="searchInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Search place (e.g., Valsad, Borivali, Malad, Andheri)..."
+            />
+            <span id="searchSpinner" class="search-spinner hidden" aria-hidden="true"></span>
+            <ul id="searchResults" class="autocomplete-list hidden" role="listbox"></ul>
+          </div>
+
+          <div class="quick-row">
+            <button id="liveLocationBtn" type="button" class="btn btn-blue flex-1">
+              <span class="gps-dot" aria-hidden="true"></span>
+              Use My Live Location
+            </button>
+            <button id="fitMapBtn" type="button" class="btn btn-ghost" title="Fit map to pinned locations">
+              Fit
+            </button>
+            <button id="clearAllBtn" type="button" class="btn btn-danger" title="Remove all pins">
+              Clear
+            </button>
+          </div>
+          <p class="hint-line">Tip: Click anywhere on the map to drop &amp; name a custom pin.</p>
+        </section>
+
+        <!-- Active Pins List -->
+        <section class="card pins-card">
+          <div class="card-header">
+            <h2>Pinned Places <span id="pinsSummary" class="count-pill">0 active</span></h2>
+          </div>
+          <div id="pinsList" class="pins-list">
+            <div class="empty-state">No locations pinned yet. Search a place, click the map, or load the Gujarat → Mumbai demo!</div>
+          </div>
+        </section>
+
+        <!-- Spatial Shape & Route Geometry Insight -->
+        <section id="insightCard" class="card insight-card">
+          <div class="card-header">
+            <h2>Route Geometry &amp; Plan Insight</h2>
+            <span id="shapeBadge" class="shape-badge">Idle</span>
+          </div>
+          <div id="insightBody" class="insight-body">
+            <p class="muted">Check at least 2 active pins to inspect distance, corridor straight-line detection, triangle hubs, or multi-stop convex hulls.</p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Interactive Leaflet Map -->
+      <section class="map-wrap">
+        <div id="map" class="map-canvas"></div>
+        <div id="toastBanner" class="toast hidden" role="status"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Custom Map-Click Pin Naming Modal -->
+  <div id="pinModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <form id="pinModalForm" class="modal-card">
+      <h3>Drop Custom Pin</h3>
+      <p id="pinModalCoords" class="mono-coords"></p>
+
+      <label class="field-label" for="pinNameInput">Location Name</label>
+      <input id="pinNameInput" type="text" required maxlength="60" placeholder="e.g., Dadar Station, Friend's Flat..." />
+
+      <label class="field-label" for="pinLabelSelect">Category Label</label>
+      <div class="label-row">
+        <select id="pinLabelSelect">
+          <option value="Stop">Stop</option>
+          <option value="Home">Home</option>
+          <option value="Friend's Place">Friend's Place</option>
+          <option value="Transit Hub">Transit Hub</option>
+          <option value="Custom">Custom...</option>
+        </select>
+        <input id="pinCustomLabelInput" class="hidden" type="text" maxlength="24" placeholder="Custom label" />
+      </div>
+
+      <div class="modal-actions">
+        <button id="pinCancelBtn" type="button" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-cyan">Add Pin</button>
+      </div>
+    </form>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js"></script>
+  <script src="/geometry.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

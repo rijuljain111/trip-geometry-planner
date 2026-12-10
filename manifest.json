@@ -1,0 +1,19 @@
+{
+  "name": "GeoRoute — Trip & Spatial Geometry Planner",
+  "short_name": "GeoRoute",
+  "description": "Zero-database trip route and spatial geometry analyzer using Leaflet, OpenStreetMap, Nominatim, and Turf.js.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#0ea5e9",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
