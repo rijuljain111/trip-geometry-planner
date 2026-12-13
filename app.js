@@ -537,9 +537,8 @@
     renderMapAndGeometry(shouldFit);
   }
 
-  // India-only multi-source place & POI search (Photon + Nominatim)
+  // India-only multi-source place & POI search (ArcGIS India + Nominatim India)
   const INDIA_BOUNDS = { minLat: 6.4, maxLat: 37.6, minLng: 68.0, maxLng: 97.5 };
-  const INDIA_BBOX_PARAM = "68.0,6.4,97.5,37.6";
   const QUERY_FILLER_WORDS = new Set(["in", "at", "near", "around", "of", "the", "india"]);
   const STEM_EXCLUDED_WORDS = new Set([
     "city", "colony", "society", "dairy", "bakery", "library", "university",
@@ -550,102 +549,117 @@
   const POI_CATEGORY_HINTS = [
     {
       words: ["mall", "malls", "plaza", "galleria", "marketcity", "shopping", "hypermarket"],
-      osmTags: ["shop:mall", "building:retail"],
+      osmTags: ["shop:mall", "building:retail", "landuse:retail"],
+      arcgisCat: "Shopping Center",
       badge: "Mall",
       pinLabel: "Mall"
     },
     {
       words: ["cinema", "cinemas", "multiplex", "theatre", "theater", "movie", "pvr", "inox", "cinepolis"],
       osmTags: ["amenity:cinema"],
+      arcgisCat: "Movie Theater,Cinema",
       badge: "Cinema",
       pinLabel: "Cinema"
     },
     {
       words: ["cafe", "cafes", "coffee", "bakery", "starbucks"],
       osmTags: ["amenity:cafe"],
+      arcgisCat: "Coffee Shop",
       badge: "Cafe",
       pinLabel: "Cafe"
     },
     {
       words: ["restaurant", "restaurants", "food", "dining", "dhaba", "eatery"],
       osmTags: ["amenity:restaurant", "amenity:fast_food"],
+      arcgisCat: "Food",
       badge: "Food",
       pinLabel: "Stop"
     },
     {
       words: ["hospital", "hospitals", "clinic", "clinics", "medical", "medicare"],
       osmTags: ["amenity:hospital", "amenity:clinic"],
+      arcgisCat: "Hospital,Medical Clinic",
       badge: "Hospital",
       pinLabel: "Stop"
     },
     {
       words: ["station", "stations", "railway", "junction", "terminus"],
       osmTags: ["railway:station"],
+      arcgisCat: "Train Station",
       badge: "Station",
       pinLabel: "Station"
     },
     {
       words: ["metro"],
       osmTags: ["railway:station", "station:subway"],
+      arcgisCat: "Metro Station",
       badge: "Metro",
       pinLabel: "Station"
     },
     {
       words: ["airport", "airports", "aerodrome", "terminal"],
       osmTags: ["aeroway:aerodrome"],
+      arcgisCat: "Airport",
       badge: "Airport",
       pinLabel: "Airport"
     },
     {
       words: ["hotel", "hotels", "resort", "resorts", "lodge"],
       osmTags: ["tourism:hotel", "tourism:resort"],
+      arcgisCat: "Hotel",
       badge: "Hotel",
       pinLabel: "Stay"
     },
     {
       words: ["temple", "temples", "mandir", "church", "mosque", "masjid", "gurudwara", "dargah"],
       osmTags: ["amenity:place_of_worship"],
+      arcgisCat: "Place of Worship",
       badge: "Landmark",
       pinLabel: "Landmark"
     },
     {
       words: ["park", "parks", "garden", "gardens"],
       osmTags: ["leisure:park"],
+      arcgisCat: "Park",
       badge: "Park",
       pinLabel: "Stop"
     },
     {
       words: ["beach", "beaches"],
       osmTags: ["natural:beach"],
+      arcgisCat: "Beach,Tourist Attraction",
       badge: "Beach",
       pinLabel: "Landmark"
     },
     {
       words: ["college", "university", "institute", "campus", "school"],
       osmTags: ["amenity:university", "amenity:college", "amenity:school"],
+      arcgisCat: "University,College,School",
       badge: "Campus",
       pinLabel: "Campus"
     },
     {
       words: ["fort", "museum", "monument", "palace", "attraction"],
       osmTags: ["tourism:attraction", "historic:fort", "tourism:museum"],
+      arcgisCat: "Tourist Attraction,Museum,Historical Monument",
       badge: "Landmark",
       pinLabel: "Landmark"
     },
     {
       words: ["dmart", "supermarket", "market"],
       osmTags: ["shop:supermarket", "shop:department_store", "amenity:marketplace"],
+      arcgisCat: "Grocery,Department Store",
       badge: "Market",
       pinLabel: "Stop"
     }
   ];
   const OSM_META_MAP = {
-    "shop:mall": { badge: "Mall", pinLabel: "Mall", boost: 34 },
-    "landuse:retail": { badge: "Retail / Mall", pinLabel: "Mall", boost: 20 },
-    "building:retail": { badge: "Mall", pinLabel: "Mall", boost: 22 },
+    "shop:mall": { badge: "Mall", pinLabel: "Mall", boost: 36 },
+    "landuse:retail": { badge: "Retail / Mall", pinLabel: "Mall", boost: 22 },
+    "building:retail": { badge: "Mall", pinLabel: "Mall", boost: 24 },
     "building:commercial": { badge: "Commercial", pinLabel: "Stop", boost: 14 },
     "landuse:commercial": { badge: "Commercial", pinLabel: "Stop", boost: 12 },
-    "amenity:cinema": { badge: "Cinema", pinLabel: "Cinema", boost: 24 },
+    "amenity:cinema": { badge: "Cinema", pinLabel: "Cinema", boost: 26 },
     "amenity:cafe": { badge: "Cafe", pinLabel: "Cafe", boost: 24 },
     "amenity:restaurant": { badge: "Restaurant", pinLabel: "Stop", boost: 22 },
     "amenity:fast_food": { badge: "Food", pinLabel: "Stop", boost: 12 },
@@ -653,9 +667,9 @@
     "amenity:parking": { badge: "Parking", pinLabel: "Stop", boost: -18 },
     "amenity:hospital": { badge: "Hospital", pinLabel: "Stop", boost: 24 },
     "amenity:clinic": { badge: "Clinic", pinLabel: "Stop", boost: 20 },
-    "railway:station": { badge: "Station", pinLabel: "Station", boost: 26 },
-    "station:subway": { badge: "Metro", pinLabel: "Station", boost: 26 },
-    "aeroway:aerodrome": { badge: "Airport", pinLabel: "Airport", boost: 28 },
+    "railway:station": { badge: "Station", pinLabel: "Station", boost: 28 },
+    "station:subway": { badge: "Metro", pinLabel: "Station", boost: 28 },
+    "aeroway:aerodrome": { badge: "Airport", pinLabel: "Airport", boost: 30 },
     "tourism:hotel": { badge: "Hotel", pinLabel: "Stay", boost: 22 },
     "tourism:resort": { badge: "Resort", pinLabel: "Stay", boost: 22 },
     "tourism:attraction": { badge: "Landmark", pinLabel: "Landmark", boost: 26 },
@@ -664,19 +678,47 @@
     "historic:fort": { badge: "Fort", pinLabel: "Landmark", boost: 26 },
     "amenity:place_of_worship": { badge: "Landmark", pinLabel: "Landmark", boost: 22 },
     "leisure:park": { badge: "Park", pinLabel: "Stop", boost: 20 },
-    "natural:beach": { badge: "Beach", pinLabel: "Landmark", boost: 24 },
+    "natural:beach": { badge: "Beach", pinLabel: "Landmark", boost: 26 },
     "amenity:university": { badge: "Campus", pinLabel: "Campus", boost: 24 },
     "amenity:college": { badge: "College", pinLabel: "Campus", boost: 22 },
     "amenity:school": { badge: "School", pinLabel: "Campus", boost: 16 },
     "shop:supermarket": { badge: "Market", pinLabel: "Stop", boost: 22 },
     "shop:department_store": { badge: "Store", pinLabel: "Stop", boost: 20 },
-    "place:city": { badge: "City", pinLabel: "Stop", boost: 26 },
-    "place:town": { badge: "Town", pinLabel: "Stop", boost: 24 },
+    "place:city": { badge: "City", pinLabel: "Stop", boost: 28 },
+    "place:town": { badge: "Town", pinLabel: "Stop", boost: 26 },
     "place:suburb": { badge: "Area", pinLabel: "Stop", boost: 22 },
     "place:neighbourhood": { badge: "Locality", pinLabel: "Stop", boost: 18 },
     "place:village": { badge: "Village", pinLabel: "Stop", boost: 16 },
     "place:county": { badge: "District", pinLabel: "Stop", boost: 14 },
     "boundary:administrative": { badge: "Region", pinLabel: "Stop", boost: 12 }
+  };
+  const ARCGIS_TYPE_META = {
+    "shopping center": { badge: "Mall", pinLabel: "Mall", boost: 38, osmTag: "shop:mall" },
+    "movie theater": { badge: "Cinema", pinLabel: "Cinema", boost: 28, osmTag: "amenity:cinema" },
+    "cinema": { badge: "Cinema", pinLabel: "Cinema", boost: 28, osmTag: "amenity:cinema" },
+    "coffee shop": { badge: "Cafe", pinLabel: "Cafe", boost: 26, osmTag: "amenity:cafe" },
+    "hospital": { badge: "Hospital", pinLabel: "Stop", boost: 26, osmTag: "amenity:hospital" },
+    "medical clinic": { badge: "Clinic", pinLabel: "Stop", boost: 22, osmTag: "amenity:clinic" },
+    "train station": { badge: "Station", pinLabel: "Station", boost: 28, osmTag: "railway:station" },
+    "metro station": { badge: "Metro", pinLabel: "Station", boost: 28, osmTag: "station:subway" },
+    "airport": { badge: "Airport", pinLabel: "Airport", boost: 30, osmTag: "aeroway:aerodrome" },
+    "hotel": { badge: "Hotel", pinLabel: "Stay", boost: 24, osmTag: "tourism:hotel" },
+    "place of worship": { badge: "Landmark", pinLabel: "Landmark", boost: 24, osmTag: "amenity:place_of_worship" },
+    "park": { badge: "Park", pinLabel: "Stop", boost: 22, osmTag: "leisure:park" },
+    "beach": { badge: "Beach", pinLabel: "Landmark", boost: 26, osmTag: "natural:beach" },
+    "tourist attraction": { badge: "Landmark", pinLabel: "Landmark", boost: 26, osmTag: "tourism:attraction" },
+    "museum": { badge: "Museum", pinLabel: "Landmark", boost: 24, osmTag: "tourism:museum" },
+    "historical monument": { badge: "Monument", pinLabel: "Landmark", boost: 26, osmTag: "historic:monument" },
+    "university": { badge: "Campus", pinLabel: "Campus", boost: 26, osmTag: "amenity:university" },
+    "college": { badge: "College", pinLabel: "Campus", boost: 24, osmTag: "amenity:college" },
+    "school": { badge: "School", pinLabel: "Campus", boost: 18, osmTag: "amenity:school" },
+    "grocery": { badge: "Market", pinLabel: "Stop", boost: 20, osmTag: "shop:supermarket" },
+    "department store": { badge: "Store", pinLabel: "Stop", boost: 22, osmTag: "shop:department_store" },
+    "city": { badge: "City", pinLabel: "Stop", boost: 30, osmTag: "place:city" },
+    "town": { badge: "Town", pinLabel: "Stop", boost: 26, osmTag: "place:town" },
+    "neighborhood": { badge: "Area", pinLabel: "Stop", boost: 22, osmTag: "place:suburb" },
+    "district": { badge: "District", pinLabel: "Stop", boost: 16, osmTag: "place:county" },
+    "county": { badge: "District", pinLabel: "Stop", boost: 14, osmTag: "place:county" }
   };
 
   const searchCache = new Map();
@@ -693,7 +735,8 @@
     ) {
       return false;
     }
-    return String(countryCode || "").trim().toLowerCase() === "in";
+    const cc = String(countryCode || "").trim().toLowerCase();
+    return cc === "in" || cc === "ind";
   }
 
   function approxKm(lat1, lng1, lat2, lng2) {
@@ -720,6 +763,13 @@
     if (/(ies|ie|ey|y|i)$/.test(token)) {
       return token.replace(/(ies|ie|ey|y|i)$/, "");
     }
+    return token;
+  }
+
+  function flipTransliterationEnding(token) {
+    if (token.length < 5 || STEM_EXCLUDED_WORDS.has(token)) return token;
+    if (token.endsWith("y")) return token.slice(0, -1) + "i";
+    if (token.endsWith("i")) return token.slice(0, -1) + "y";
     return token;
   }
 
@@ -753,11 +803,15 @@
     const stemTokens = (coreTokens.length ? coreTokens : singularizedTokens).map(buildFuzzyStemToken);
     const stemQuery = stemTokens.join(" ").trim();
 
+    const altTokens = singularizedTokens.map(flipTransliterationEnding);
+    const altQuery = altTokens.join(" ").trim();
+
     return {
       rawQuery: rawQuery.trim(),
       primaryQuery,
       coreQuery,
       stemQuery,
+      altQuery: altQuery !== normalizeText(primaryQuery) ? altQuery : "",
       coreTokens,
       matchedHints
     };
@@ -767,35 +821,47 @@
     const key = String(osmKey || "").toLowerCase();
     const val = String(osmValue || "").toLowerCase();
     const exact = OSM_META_MAP[key + ":" + val];
-    if (exact) return exact;
-    if (key === "shop") return { badge: "Shop", pinLabel: "Stop", boost: 18 };
-    if (key === "amenity") return { badge: "Amenity", pinLabel: "Stop", boost: 12 };
-    if (key === "tourism") return { badge: "Landmark", pinLabel: "Landmark", boost: 18 };
-    if (key === "highway") return { badge: "Road", pinLabel: "Stop", boost: 2 };
-    return { badge: "Place", pinLabel: "Stop", boost: 10 };
+    if (exact) return { ...exact, itemTag: key + ":" + val };
+    if (key === "shop") return { badge: "Shop", pinLabel: "Stop", boost: 18, itemTag: "shop:" + val };
+    if (key === "amenity") return { badge: "Amenity", pinLabel: "Stop", boost: 12, itemTag: "amenity:" + val };
+    if (key === "tourism") return { badge: "Landmark", pinLabel: "Landmark", boost: 18, itemTag: "tourism:" + val };
+    if (key === "highway") return { badge: "Road", pinLabel: "Stop", boost: 2, itemTag: "highway:" + val };
+    return { badge: "Place", pinLabel: "Stop", boost: 10, itemTag: key + ":" + val };
   }
 
-  function normalizePhotonFeature(feature) {
-    if (!feature || !feature.geometry || !Array.isArray(feature.geometry.coordinates)) return null;
-    const props = feature.properties || {};
-    const lng = Number(feature.geometry.coordinates[0]);
-    const lat = Number(feature.geometry.coordinates[1]);
-    if (!isStrictlyIndia(lat, lng, props.countrycode)) return null;
+  function describeArcGisMeta(addrType, poiType) {
+    const key = String(poiType || addrType || "").trim().toLowerCase();
+    const exact = ARCGIS_TYPE_META[key];
+    if (exact) return exact;
+    if (addrType === "POI") {
+      return {
+        badge: poiType || "Place",
+        pinLabel: "Stop",
+        boost: 22,
+        osmTag: "poi:" + key
+      };
+    }
+    if (addrType === "PointAddress" || addrType === "StreetAddress" || addrType === "StreetName") {
+      return { badge: "Address", pinLabel: "Stop", boost: 14, osmTag: "address" };
+    }
+    if (addrType === "Locality" || addrType === "Postal") {
+      return { badge: "Area", pinLabel: "Stop", boost: 20, osmTag: "place:locality" };
+    }
+    return { badge: poiType || "Place", pinLabel: "Stop", boost: 16, osmTag: key };
+  }
 
-    const osmKey = props.osm_key || "";
-    const osmValue = props.osm_value || "";
-    const meta = describeOsmMeta(osmKey, osmValue);
-    const locationParts = [
-      props.street,
-      props.locality || props.district,
-      props.city,
-      props.state,
-      props.postcode,
-      "India"
-    ].filter((part, idx, arr) => part && arr.indexOf(part) === idx);
+  function normalizeArcGisCandidate(cand) {
+    if (!cand || !cand.location || !cand.attributes) return null;
+    const attrs = cand.attributes;
+    const lat = Number(cand.location.y);
+    const lng = Number(cand.location.x);
+    if (!isStrictlyIndia(lat, lng, attrs.Country)) return null;
 
-    const name = String(props.name || props.street || props.city || props.state || "Place").trim();
-    const subtitle = locationParts.join(", ") || "India";
+    const meta = describeArcGisMeta(attrs.Addr_type, attrs.Type);
+    const addr = String(attrs.Place_addr || "").trim();
+    const name = String(attrs.PlaceName || addr.split(",")[0] || "Place").trim();
+    const subtitle = addr ? (/\bindia\b/i.test(addr) ? addr : addr + ", India") : "India";
+
     return {
       name,
       subtitle,
@@ -803,9 +869,8 @@
       pinLabel: meta.pinLabel,
       lat,
       lng,
-      osmKey,
-      osmValue,
-      metaBoost: meta.boost
+      itemTag: meta.osmTag || "",
+      metaBoost: meta.boost + Math.min(Number(cand.score || 0) * 0.15, 15)
     };
   }
 
@@ -825,48 +890,39 @@
       pinLabel: meta.pinLabel,
       lat,
       lng,
-      osmKey: item.class || "",
-      osmValue: item.type || "",
+      itemTag: meta.itemTag,
       metaBoost: meta.boost
     };
   }
 
-  async function fetchPhotonIndia(query, center, osmTag, limit, signal) {
+  async function fetchArcGisIndia(query, center, category, maxLocations, signal) {
     const params = new URLSearchParams({
-      q: query,
-      limit: String(limit),
-      lat: center.lat.toFixed(4),
-      lon: center.lng.toFixed(4),
-      location_bias_scale: "0.25",
-      lang: "en",
-      bbox: INDIA_BBOX_PARAM
+      SingleLine: query,
+      countryCode: "IND",
+      location: center.lng.toFixed(4) + "," + center.lat.toFixed(4),
+      outFields: "PlaceName,Place_addr,Type,Country,Addr_type",
+      maxLocations: String(maxLocations),
+      f: "json"
     });
-    if (osmTag) params.set("osm_tag", osmTag);
-    const res = await fetch("https://photon.komoot.io/api/?" + params.toString(), {
-      signal,
-      headers: { Accept: "application/json" }
-    });
-    if (!res.ok) throw new Error("Photon HTTP " + res.status);
+    if (category) params.set("category", category);
+    const res = await fetch(
+      "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?" +
+        params.toString(),
+      { signal, headers: { Accept: "application/json" } }
+    );
+    if (!res.ok) throw new Error("ArcGIS HTTP " + res.status);
     const data = await res.json();
-    const features = Array.isArray(data && data.features) ? data.features : [];
-    return features.map(normalizePhotonFeature).filter(Boolean);
+    const candidates = Array.isArray(data && data.candidates) ? data.candidates : [];
+    return candidates.map(normalizeArcGisCandidate).filter(Boolean);
   }
 
-  async function fetchNominatimIndia(query, center, signal) {
-    const span = 1.2;
-    const viewbox = [
-      (center.lng - span).toFixed(4),
-      (center.lat + span).toFixed(4),
-      (center.lng + span).toFixed(4),
-      (center.lat - span).toFixed(4)
-    ].join(",");
+  async function fetchNominatimIndia(query, signal) {
     const params = new URLSearchParams({
       format: "json",
       addressdetails: "1",
       namedetails: "1",
       extratags: "1",
       countrycodes: "in",
-      viewbox,
       limit: "8",
       q: query
     });
@@ -900,7 +956,7 @@
       const nameWords = nameWordsList(item.name);
       const allWords = nameWordsList(fullNorm);
 
-      // Guard against fuzzy noise like matching a locality token to an unrelated far-away prefix
+      // Guard against irrelevant matches while keeping Indian transliteration variants (e.g. Infinity <-> Infiniti)
       if (checkTokens.length > 0) {
         const matchedCount = checkTokens.filter((tok) => tokenSharesPrefix(tok, allWords)).length;
         if (matchedCount === 0) continue;
@@ -910,18 +966,18 @@
       }
 
       let score = item.metaBoost || 0;
-      const itemTag = String(item.osmKey || "").toLowerCase() + ":" + String(item.osmValue || "").toLowerCase();
-      if (hintTags.has(itemTag)) score += 35;
+      if (item.itemTag && hintTags.has(item.itemTag)) score += 35;
 
       const rawNorm = normalizeText(plan.rawQuery);
-      if (nameNorm === rawNorm || nameNorm === plan.coreQuery) score += 45;
+      if (nameNorm === rawNorm || nameNorm === plan.coreQuery) score += 42;
+      else if (plan.altQuery && nameNorm === plan.altQuery) score += 40;
       else if (plan.coreQuery && nameNorm.startsWith(plan.coreQuery)) score += 28;
-      else if (plan.stemQuery && nameNorm.startsWith(plan.stemQuery)) score += 22;
+      else if (plan.stemQuery && nameNorm.startsWith(plan.stemQuery)) score += 24;
 
       const coreNameMatches = checkTokens.filter((tok) => tokenSharesPrefix(tok, nameWords)).length;
       score += coreNameMatches * 16;
 
-      // Mild proximity bias toward the visible India region while still surfacing nationwide matches
+      // Mild proximity bias toward the visible India map center while still surfacing nationwide matches
       const distKm = approxKm(center.lat, center.lng, item.lat, item.lng);
       score += Math.max(0, 14 - Math.min(distKm, 1400) / 100);
 
@@ -930,7 +986,7 @@
 
     scored.sort((a, b) => b.score - a.score);
 
-    // Deduplicate overlapping POIs / duplicate OSM geometries for the same place
+    // Deduplicate overlapping POIs / duplicate geometries for the same place
     const deduped = [];
     for (const candidate of scored) {
       const candNorm = normalizeText(candidate.name);
@@ -939,9 +995,9 @@
         if (dist > 0.45) return false;
         const existNorm = normalizeText(existing.name);
         if (existNorm === candNorm) return true;
-        if (dist < 0.2 && (existNorm.includes(candNorm) || candNorm.includes(existNorm))) return true;
+        if (dist < 0.25 && (existNorm.includes(candNorm) || candNorm.includes(existNorm))) return true;
         const firstWord = candNorm.split(" ")[0];
-        return dist < 0.09 && firstWord.length >= 4 && existNorm.startsWith(firstWord);
+        return dist < 0.12 && firstWord.length >= 4 && existNorm.startsWith(firstWord);
       });
       if (!duplicate) deduped.push(candidate);
       if (deduped.length >= 8) break;
@@ -1019,16 +1075,16 @@
     searchSpinner.classList.remove("hidden");
     try {
       const requests = [
-        fetchPhotonIndia(plan.primaryQuery, center, null, 12, signal),
-        fetchNominatimIndia(plan.primaryQuery, center, signal)
+        fetchArcGisIndia(plan.primaryQuery, center, "", 10, signal),
+        fetchNominatimIndia(plan.primaryQuery, signal)
       ];
 
+      if (plan.altQuery) {
+        requests.push(fetchArcGisIndia(plan.altQuery, center, "", 8, signal));
+      }
       if (plan.matchedHints.length > 0 && plan.coreQuery) {
-        const tag = plan.matchedHints[0].osmTags[0];
-        const tagSearchTerm = plan.stemQuery || plan.coreQuery;
-        requests.push(fetchPhotonIndia(tagSearchTerm, center, tag, 10, signal));
-      } else if (plan.stemQuery && plan.stemQuery !== normalizeText(plan.primaryQuery)) {
-        requests.push(fetchPhotonIndia(plan.stemQuery, center, null, 8, signal));
+        const arcCat = plan.matchedHints[0].arcgisCat;
+        requests.push(fetchArcGisIndia(plan.coreQuery, center, arcCat, 10, signal));
       }
 
       const settled = await Promise.allSettled(requests);
