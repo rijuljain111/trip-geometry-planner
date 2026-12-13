@@ -49,13 +49,17 @@
       <aside id="sidebarPanel" class="sidebar">
         <!-- Search + GPS Controls -->
         <section class="card control-card">
+          <div class="search-scope-note" aria-label="Search restricted to India">
+            <span class="scope-dot" aria-hidden="true"></span>
+            <span>India-only search · Cities, malls, stations, cafes &amp; landmarks</span>
+          </div>
           <div class="search-wrap">
-            <label for="searchInput" class="sr-only">Search place</label>
+            <label for="searchInput" class="sr-only">Search place or landmark in India</label>
             <input
               id="searchInput"
               type="text"
               autocomplete="off"
-              placeholder="Search place (e.g., Valsad, Borivali, Malad, Andheri)..."
+              placeholder="Search India places, malls &amp; stops (e.g., Infinity Mall, Valsad)..."
             />
             <span id="searchSpinner" class="search-spinner hidden" aria-hidden="true"></span>
             <ul id="searchResults" class="autocomplete-list hidden" role="listbox"></ul>

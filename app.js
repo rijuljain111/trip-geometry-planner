@@ -537,52 +537,521 @@
     renderMapAndGeometry(shouldFit);
   }
 
-  // Nominatim Search Autocomplete
-  async function runNominatimSearch(query) {
+  // India-only multi-source place & POI search (Photon + Nominatim)
+  const INDIA_BOUNDS = { minLat: 6.4, maxLat: 37.6, minLng: 68.0, maxLng: 97.5 };
+  const INDIA_BBOX_PARAM = "68.0,6.4,97.5,37.6";
+  const QUERY_FILLER_WORDS = new Set(["in", "at", "near", "around", "of", "the", "india"]);
+  const STEM_EXCLUDED_WORDS = new Set([
+    "city", "colony", "society", "dairy", "bakery", "library", "university",
+    "factory", "gallery", "academy", "pharmacy", "grocery", "jewellery",
+    "laundry", "mumbai", "delhi", "chennai", "kolkata", "nagpur", "valsad",
+    "andheri", "borivali", "malad", "kandivali", "goregaon", "bandra"
+  ]);
+  const POI_CATEGORY_HINTS = [
+    {
+      words: ["mall", "malls", "plaza", "galleria", "marketcity", "shopping", "hypermarket"],
+      osmTags: ["shop:mall", "building:retail"],
+      badge: "Mall",
+      pinLabel: "Mall"
+    },
+    {
+      words: ["cinema", "cinemas", "multiplex", "theatre", "theater", "movie", "pvr", "inox", "cinepolis"],
+      osmTags: ["amenity:cinema"],
+      badge: "Cinema",
+      pinLabel: "Cinema"
+    },
+    {
+      words: ["cafe", "cafes", "coffee", "bakery", "starbucks"],
+      osmTags: ["amenity:cafe"],
+      badge: "Cafe",
+      pinLabel: "Cafe"
+    },
+    {
+      words: ["restaurant", "restaurants", "food", "dining", "dhaba", "eatery"],
+      osmTags: ["amenity:restaurant", "amenity:fast_food"],
+      badge: "Food",
+      pinLabel: "Stop"
+    },
+    {
+      words: ["hospital", "hospitals", "clinic", "clinics", "medical", "medicare"],
+      osmTags: ["amenity:hospital", "amenity:clinic"],
+      badge: "Hospital",
+      pinLabel: "Stop"
+    },
+    {
+      words: ["station", "stations", "railway", "junction", "terminus"],
+      osmTags: ["railway:station"],
+      badge: "Station",
+      pinLabel: "Station"
+    },
+    {
+      words: ["metro"],
+      osmTags: ["railway:station", "station:subway"],
+      badge: "Metro",
+      pinLabel: "Station"
+    },
+    {
+      words: ["airport", "airports", "aerodrome", "terminal"],
+      osmTags: ["aeroway:aerodrome"],
+      badge: "Airport",
+      pinLabel: "Airport"
+    },
+    {
+      words: ["hotel", "hotels", "resort", "resorts", "lodge"],
+      osmTags: ["tourism:hotel", "tourism:resort"],
+      badge: "Hotel",
+      pinLabel: "Stay"
+    },
+    {
+      words: ["temple", "temples", "mandir", "church", "mosque", "masjid", "gurudwara", "dargah"],
+      osmTags: ["amenity:place_of_worship"],
+      badge: "Landmark",
+      pinLabel: "Landmark"
+    },
+    {
+      words: ["park", "parks", "garden", "gardens"],
+      osmTags: ["leisure:park"],
+      badge: "Park",
+      pinLabel: "Stop"
+    },
+    {
+      words: ["beach", "beaches"],
+      osmTags: ["natural:beach"],
+      badge: "Beach",
+      pinLabel: "Landmark"
+    },
+    {
+      words: ["college", "university", "institute", "campus", "school"],
+      osmTags: ["amenity:university", "amenity:college", "amenity:school"],
+      badge: "Campus",
+      pinLabel: "Campus"
+    },
+    {
+      words: ["fort", "museum", "monument", "palace", "attraction"],
+      osmTags: ["tourism:attraction", "historic:fort", "tourism:museum"],
+      badge: "Landmark",
+      pinLabel: "Landmark"
+    },
+    {
+      words: ["dmart", "supermarket", "market"],
+      osmTags: ["shop:supermarket", "shop:department_store", "amenity:marketplace"],
+      badge: "Market",
+      pinLabel: "Stop"
+    }
+  ];
+  const OSM_META_MAP = {
+    "shop:mall": { badge: "Mall", pinLabel: "Mall", boost: 34 },
+    "landuse:retail": { badge: "Retail / Mall", pinLabel: "Mall", boost: 20 },
+    "building:retail": { badge: "Mall", pinLabel: "Mall", boost: 22 },
+    "building:commercial": { badge: "Commercial", pinLabel: "Stop", boost: 14 },
+    "landuse:commercial": { badge: "Commercial", pinLabel: "Stop", boost: 12 },
+    "amenity:cinema": { badge: "Cinema", pinLabel: "Cinema", boost: 24 },
+    "amenity:cafe": { badge: "Cafe", pinLabel: "Cafe", boost: 24 },
+    "amenity:restaurant": { badge: "Restaurant", pinLabel: "Stop", boost: 22 },
+    "amenity:fast_food": { badge: "Food", pinLabel: "Stop", boost: 12 },
+    "amenity:food_court": { badge: "Food Court", pinLabel: "Stop", boost: 6 },
+    "amenity:parking": { badge: "Parking", pinLabel: "Stop", boost: -18 },
+    "amenity:hospital": { badge: "Hospital", pinLabel: "Stop", boost: 24 },
+    "amenity:clinic": { badge: "Clinic", pinLabel: "Stop", boost: 20 },
+    "railway:station": { badge: "Station", pinLabel: "Station", boost: 26 },
+    "station:subway": { badge: "Metro", pinLabel: "Station", boost: 26 },
+    "aeroway:aerodrome": { badge: "Airport", pinLabel: "Airport", boost: 28 },
+    "tourism:hotel": { badge: "Hotel", pinLabel: "Stay", boost: 22 },
+    "tourism:resort": { badge: "Resort", pinLabel: "Stay", boost: 22 },
+    "tourism:attraction": { badge: "Landmark", pinLabel: "Landmark", boost: 26 },
+    "tourism:museum": { badge: "Museum", pinLabel: "Landmark", boost: 24 },
+    "historic:monument": { badge: "Monument", pinLabel: "Landmark", boost: 26 },
+    "historic:fort": { badge: "Fort", pinLabel: "Landmark", boost: 26 },
+    "amenity:place_of_worship": { badge: "Landmark", pinLabel: "Landmark", boost: 22 },
+    "leisure:park": { badge: "Park", pinLabel: "Stop", boost: 20 },
+    "natural:beach": { badge: "Beach", pinLabel: "Landmark", boost: 24 },
+    "amenity:university": { badge: "Campus", pinLabel: "Campus", boost: 24 },
+    "amenity:college": { badge: "College", pinLabel: "Campus", boost: 22 },
+    "amenity:school": { badge: "School", pinLabel: "Campus", boost: 16 },
+    "shop:supermarket": { badge: "Market", pinLabel: "Stop", boost: 22 },
+    "shop:department_store": { badge: "Store", pinLabel: "Stop", boost: 20 },
+    "place:city": { badge: "City", pinLabel: "Stop", boost: 26 },
+    "place:town": { badge: "Town", pinLabel: "Stop", boost: 24 },
+    "place:suburb": { badge: "Area", pinLabel: "Stop", boost: 22 },
+    "place:neighbourhood": { badge: "Locality", pinLabel: "Stop", boost: 18 },
+    "place:village": { badge: "Village", pinLabel: "Stop", boost: 16 },
+    "place:county": { badge: "District", pinLabel: "Stop", boost: 14 },
+    "boundary:administrative": { badge: "Region", pinLabel: "Stop", boost: 12 }
+  };
+
+  const searchCache = new Map();
+  let currentSearchItems = [];
+  let highlightedResultIndex = -1;
+
+  function isStrictlyIndia(lat, lng, countryCode) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    if (
+      lat < INDIA_BOUNDS.minLat ||
+      lat > INDIA_BOUNDS.maxLat ||
+      lng < INDIA_BOUNDS.minLng ||
+      lng > INDIA_BOUNDS.maxLng
+    ) {
+      return false;
+    }
+    return String(countryCode || "").trim().toLowerCase() === "in";
+  }
+
+  function approxKm(lat1, lng1, lat2, lng2) {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 6371.0088 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function normalizeText(value) {
+    return String(value || "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function buildFuzzyStemToken(token) {
+    if (token.length < 5 || STEM_EXCLUDED_WORDS.has(token)) return token;
+    // Matches Indian/OSM transliteration spelling differences like Infinity <-> Infiniti
+    if (/(ies|ie|ey|y|i)$/.test(token)) {
+      return token.replace(/(ies|ie|ey|y|i)$/, "");
+    }
+    return token;
+  }
+
+  function buildIndiaSearchPlan(rawQuery) {
+    const tokens = normalizeText(rawQuery).split(" ").filter(Boolean);
+    const singularizedTokens = [];
+    const matchedHints = [];
+    const coreTokens = [];
+
+    tokens.forEach((tok) => {
+      if (QUERY_FILLER_WORDS.has(tok)) return;
+      let singular = tok;
+      let matchedHint = null;
+      for (const hint of POI_CATEGORY_HINTS) {
+        if (hint.words.includes(tok)) {
+          matchedHint = hint;
+          singular = hint.words[0];
+          break;
+        }
+      }
+      singularizedTokens.push(singular);
+      if (matchedHint) {
+        if (!matchedHints.includes(matchedHint)) matchedHints.push(matchedHint);
+      } else {
+        coreTokens.push(tok);
+      }
+    });
+
+    const primaryQuery = (singularizedTokens.join(" ") || rawQuery).trim();
+    const coreQuery = coreTokens.join(" ").trim();
+    const stemTokens = (coreTokens.length ? coreTokens : singularizedTokens).map(buildFuzzyStemToken);
+    const stemQuery = stemTokens.join(" ").trim();
+
+    return {
+      rawQuery: rawQuery.trim(),
+      primaryQuery,
+      coreQuery,
+      stemQuery,
+      coreTokens,
+      matchedHints
+    };
+  }
+
+  function describeOsmMeta(osmKey, osmValue) {
+    const key = String(osmKey || "").toLowerCase();
+    const val = String(osmValue || "").toLowerCase();
+    const exact = OSM_META_MAP[key + ":" + val];
+    if (exact) return exact;
+    if (key === "shop") return { badge: "Shop", pinLabel: "Stop", boost: 18 };
+    if (key === "amenity") return { badge: "Amenity", pinLabel: "Stop", boost: 12 };
+    if (key === "tourism") return { badge: "Landmark", pinLabel: "Landmark", boost: 18 };
+    if (key === "highway") return { badge: "Road", pinLabel: "Stop", boost: 2 };
+    return { badge: "Place", pinLabel: "Stop", boost: 10 };
+  }
+
+  function normalizePhotonFeature(feature) {
+    if (!feature || !feature.geometry || !Array.isArray(feature.geometry.coordinates)) return null;
+    const props = feature.properties || {};
+    const lng = Number(feature.geometry.coordinates[0]);
+    const lat = Number(feature.geometry.coordinates[1]);
+    if (!isStrictlyIndia(lat, lng, props.countrycode)) return null;
+
+    const osmKey = props.osm_key || "";
+    const osmValue = props.osm_value || "";
+    const meta = describeOsmMeta(osmKey, osmValue);
+    const locationParts = [
+      props.street,
+      props.locality || props.district,
+      props.city,
+      props.state,
+      props.postcode,
+      "India"
+    ].filter((part, idx, arr) => part && arr.indexOf(part) === idx);
+
+    const name = String(props.name || props.street || props.city || props.state || "Place").trim();
+    const subtitle = locationParts.join(", ") || "India";
+    return {
+      name,
+      subtitle,
+      categoryBadge: meta.badge,
+      pinLabel: meta.pinLabel,
+      lat,
+      lng,
+      osmKey,
+      osmValue,
+      metaBoost: meta.boost
+    };
+  }
+
+  function normalizeNominatimItem(item) {
+    if (!item || !item.address) return null;
+    const lat = Number(item.lat);
+    const lng = Number(item.lon);
+    if (!isStrictlyIndia(lat, lng, item.address.country_code)) return null;
+
+    const meta = describeOsmMeta(item.class, item.type);
+    const name = String(item.name || (item.display_name || "").split(",")[0] || "Place").trim();
+    const subtitle = String(item.display_name || "India").trim();
+    return {
+      name,
+      subtitle,
+      categoryBadge: meta.badge,
+      pinLabel: meta.pinLabel,
+      lat,
+      lng,
+      osmKey: item.class || "",
+      osmValue: item.type || "",
+      metaBoost: meta.boost
+    };
+  }
+
+  async function fetchPhotonIndia(query, center, osmTag, limit, signal) {
+    const params = new URLSearchParams({
+      q: query,
+      limit: String(limit),
+      lat: center.lat.toFixed(4),
+      lon: center.lng.toFixed(4),
+      location_bias_scale: "0.25",
+      lang: "en",
+      bbox: INDIA_BBOX_PARAM
+    });
+    if (osmTag) params.set("osm_tag", osmTag);
+    const res = await fetch("https://photon.komoot.io/api/?" + params.toString(), {
+      signal,
+      headers: { Accept: "application/json" }
+    });
+    if (!res.ok) throw new Error("Photon HTTP " + res.status);
+    const data = await res.json();
+    const features = Array.isArray(data && data.features) ? data.features : [];
+    return features.map(normalizePhotonFeature).filter(Boolean);
+  }
+
+  async function fetchNominatimIndia(query, center, signal) {
+    const span = 1.2;
+    const viewbox = [
+      (center.lng - span).toFixed(4),
+      (center.lat + span).toFixed(4),
+      (center.lng + span).toFixed(4),
+      (center.lat - span).toFixed(4)
+    ].join(",");
+    const params = new URLSearchParams({
+      format: "json",
+      addressdetails: "1",
+      namedetails: "1",
+      extratags: "1",
+      countrycodes: "in",
+      viewbox,
+      limit: "8",
+      q: query
+    });
+    const res = await fetch("https://nominatim.openstreetmap.org/search?" + params.toString(), {
+      signal,
+      headers: { Accept: "application/json" }
+    });
+    if (!res.ok) throw new Error("Nominatim HTTP " + res.status);
+    const items = await res.json();
+    return Array.isArray(items) ? items.map(normalizeNominatimItem).filter(Boolean) : [];
+  }
+
+  function tokenSharesPrefix(queryToken, candidateWords) {
+    const qStem = buildFuzzyStemToken(queryToken);
+    return candidateWords.some(
+      (word) =>
+        word.startsWith(queryToken) ||
+        (qStem.length >= 4 && word.startsWith(qStem))
+    );
+  }
+
+  function scoreAndFilterCandidates(candidates, plan, center) {
+    const nameWordsList = (text) => normalizeText(text).split(" ").filter(Boolean);
+    const hintTags = new Set(plan.matchedHints.flatMap((h) => h.osmTags));
+    const checkTokens = plan.coreTokens.length ? plan.coreTokens : nameWordsList(plan.primaryQuery);
+
+    const scored = [];
+    for (const item of candidates) {
+      const nameNorm = normalizeText(item.name);
+      const fullNorm = normalizeText(item.name + " " + item.subtitle);
+      const nameWords = nameWordsList(item.name);
+      const allWords = nameWordsList(fullNorm);
+
+      // Guard against fuzzy noise like matching a locality token to an unrelated far-away prefix
+      if (checkTokens.length > 0) {
+        const matchedCount = checkTokens.filter((tok) => tokenSharesPrefix(tok, allWords)).length;
+        if (matchedCount === 0) continue;
+        if (checkTokens.length >= 2 && matchedCount < checkTokens.length && plan.matchedHints.length === 0) {
+          continue;
+        }
+      }
+
+      let score = item.metaBoost || 0;
+      const itemTag = String(item.osmKey || "").toLowerCase() + ":" + String(item.osmValue || "").toLowerCase();
+      if (hintTags.has(itemTag)) score += 35;
+
+      const rawNorm = normalizeText(plan.rawQuery);
+      if (nameNorm === rawNorm || nameNorm === plan.coreQuery) score += 45;
+      else if (plan.coreQuery && nameNorm.startsWith(plan.coreQuery)) score += 28;
+      else if (plan.stemQuery && nameNorm.startsWith(plan.stemQuery)) score += 22;
+
+      const coreNameMatches = checkTokens.filter((tok) => tokenSharesPrefix(tok, nameWords)).length;
+      score += coreNameMatches * 16;
+
+      // Mild proximity bias toward the visible India region while still surfacing nationwide matches
+      const distKm = approxKm(center.lat, center.lng, item.lat, item.lng);
+      score += Math.max(0, 14 - Math.min(distKm, 1400) / 100);
+
+      scored.push({ ...item, score });
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+
+    // Deduplicate overlapping POIs / duplicate OSM geometries for the same place
+    const deduped = [];
+    for (const candidate of scored) {
+      const candNorm = normalizeText(candidate.name);
+      const duplicate = deduped.some((existing) => {
+        const dist = approxKm(existing.lat, existing.lng, candidate.lat, candidate.lng);
+        if (dist > 0.45) return false;
+        const existNorm = normalizeText(existing.name);
+        if (existNorm === candNorm) return true;
+        if (dist < 0.2 && (existNorm.includes(candNorm) || candNorm.includes(existNorm))) return true;
+        const firstWord = candNorm.split(" ")[0];
+        return dist < 0.09 && firstWord.length >= 4 && existNorm.startsWith(firstWord);
+      });
+      if (!duplicate) deduped.push(candidate);
+      if (deduped.length >= 8) break;
+    }
+
+    return deduped;
+  }
+
+  function updateResultHighlight(newIndex) {
+    const items = searchResults.querySelectorAll("li[data-idx]");
+    if (!items.length) {
+      highlightedResultIndex = -1;
+      return;
+    }
+    highlightedResultIndex = (newIndex + items.length) % items.length;
+    items.forEach((el, idx) => {
+      el.classList.toggle("is-highlighted", idx === highlightedResultIndex);
+    });
+  }
+
+  function selectSearchItem(item) {
+    if (!item) return;
+    addPin(item.name, item.lat, item.lng, item.pinLabel || "Stop", true, false);
+    searchInput.value = "";
+    searchResults.classList.add("hidden");
+    currentSearchItems = [];
+    highlightedResultIndex = -1;
+    showToast("Pinned " + item.name + " (India)");
+  }
+
+  function renderSearchResults(items) {
+    searchResults.innerHTML = "";
+    currentSearchItems = items;
+    highlightedResultIndex = items.length > 0 ? 0 : -1;
+
+    if (items.length === 0) {
+      searchResults.innerHTML =
+        '<li><strong>No matching India places found</strong><span class="autocomplete-sub">Try the landmark name + area (e.g. "Infiniti Mall Malad") or click on the map.</span></li>';
+      searchResults.classList.remove("hidden");
+      return;
+    }
+
+    items.forEach((place, idx) => {
+      const li = document.createElement("li");
+      li.dataset.idx = String(idx);
+      li.setAttribute("role", "option");
+      if (idx === 0) li.classList.add("is-highlighted");
+      li.innerHTML =
+        '<div class="autocomplete-row"><strong>' +
+        escapeHtml(place.name) +
+        '</strong><span class="autocomplete-badge">' +
+        escapeHtml(place.categoryBadge) +
+        '</span></div><span class="autocomplete-sub">' +
+        escapeHtml(place.subtitle) +
+        "</span>";
+      li.addEventListener("click", () => selectSearchItem(place));
+      searchResults.appendChild(li);
+    });
+    searchResults.classList.remove("hidden");
+  }
+
+  async function runIndiaSearch(rawQuery) {
     if (searchAbort) searchAbort.abort();
     searchAbort = new AbortController();
+    const signal = searchAbort.signal;
+
+    const plan = buildIndiaSearchPlan(rawQuery);
+    const center = map.getCenter();
+    const cacheKey = plan.rawQuery.toLowerCase() + "@" + center.lat.toFixed(1) + "," + center.lng.toFixed(1);
+    if (searchCache.has(cacheKey)) {
+      renderSearchResults(searchCache.get(cacheKey));
+      return;
+    }
 
     searchSpinner.classList.remove("hidden");
     try {
-      const url =
-        "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&q=" +
-        encodeURIComponent(query);
-      const res = await fetch(url, {
-        signal: searchAbort.signal,
-        headers: { Accept: "application/json" }
-      });
-      if (!res.ok) throw new Error("Search HTTP " + res.status);
-      const items = await res.json();
+      const requests = [
+        fetchPhotonIndia(plan.primaryQuery, center, null, 12, signal),
+        fetchNominatimIndia(plan.primaryQuery, center, signal)
+      ];
 
-      searchResults.innerHTML = "";
-      if (!Array.isArray(items) || items.length === 0) {
-        searchResults.innerHTML = '<li>No matching places found.<span class="autocomplete-sub">Try clicking directly on the map instead.</span></li>';
-        searchResults.classList.remove("hidden");
-        return;
+      if (plan.matchedHints.length > 0 && plan.coreQuery) {
+        const tag = plan.matchedHints[0].osmTags[0];
+        const tagSearchTerm = plan.stemQuery || plan.coreQuery;
+        requests.push(fetchPhotonIndia(tagSearchTerm, center, tag, 10, signal));
+      } else if (plan.stemQuery && plan.stemQuery !== normalizeText(plan.primaryQuery)) {
+        requests.push(fetchPhotonIndia(plan.stemQuery, center, null, 8, signal));
       }
 
-      items.forEach((place) => {
-        const li = document.createElement("li");
-        const shortName = (place.name || place.display_name.split(",")[0] || "Place").trim();
-        li.innerHTML =
-          "<strong>" +
-          escapeHtml(shortName) +
-          '</strong><span class="autocomplete-sub">' +
-          escapeHtml(place.display_name) +
-          "</span>";
-        li.addEventListener("click", () => {
-          addPin(shortName, parseFloat(place.lat), parseFloat(place.lon), "Stop", true, false);
-          searchInput.value = "";
-          searchResults.classList.add("hidden");
-          showToast("Pinned " + shortName);
-        });
-        searchResults.appendChild(li);
-      });
-      searchResults.classList.remove("hidden");
+      const settled = await Promise.allSettled(requests);
+      if (signal.aborted) return;
+
+      const allFailed = settled.every((r) => r.status === "rejected");
+      if (allFailed) {
+        throw settled[0].reason || new Error("All India search providers failed");
+      }
+
+      const merged = settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+      const ranked = scoreAndFilterCandidates(merged, plan, center);
+
+      if (searchCache.size >= 60) {
+        const oldestKey = searchCache.keys().next().value;
+        searchCache.delete(oldestKey);
+      }
+      searchCache.set(cacheKey, ranked);
+      renderSearchResults(ranked);
     } catch (err) {
       if (err && err.name === "AbortError") return;
       searchResults.innerHTML =
-        '<li>Search temporarily busy.<span class="autocomplete-sub">Wait 1s or click on the map to pin manually.</span></li>';
+        '<li><strong>Search temporarily busy</strong><span class="autocomplete-sub">Wait 1s or click directly on the map to pin manually.</span></li>';
       searchResults.classList.remove("hidden");
     } finally {
       searchSpinner.classList.add("hidden");
@@ -594,9 +1063,32 @@
     clearTimeout(searchTimer);
     if (q.length < 2) {
       searchResults.classList.add("hidden");
+      currentSearchItems = [];
       return;
     }
-    searchTimer = setTimeout(() => runNominatimSearch(q), 400);
+    searchTimer = setTimeout(() => runIndiaSearch(q), 350);
+  });
+
+  searchInput.addEventListener("keydown", (e) => {
+    const q = searchInput.value.trim();
+    if (e.key === "ArrowDown" && !searchResults.classList.contains("hidden")) {
+      e.preventDefault();
+      updateResultHighlight(highlightedResultIndex + 1);
+    } else if (e.key === "ArrowUp" && !searchResults.classList.contains("hidden")) {
+      e.preventDefault();
+      updateResultHighlight(highlightedResultIndex - 1);
+    } else if (e.key === "Escape") {
+      searchResults.classList.add("hidden");
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (!searchResults.classList.contains("hidden") && currentSearchItems.length > 0) {
+        const idx = highlightedResultIndex >= 0 ? highlightedResultIndex : 0;
+        selectSearchItem(currentSearchItems[idx]);
+      } else if (q.length >= 2) {
+        clearTimeout(searchTimer);
+        runIndiaSearch(q);
+      }
+    }
   });
 
   document.addEventListener("click", (e) => {
